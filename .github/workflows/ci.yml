@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+      - name: Demo audit weak export (expected exit code 1)
+        run: |
+          set +e
+          python -m passaudit audit examples/weak.csv --format text
+          code=$?
+          test "$code" -eq 1
+      - name: Demo audit mixed export with critical threshold (expected exit code 0)
+        run: python -m passaudit audit examples/mixed.csv --min-severity critical
+      - name: Demo audit JSON report to file (expected exit code 1)
+        run: |
+          set +e
+          python -m passaudit audit examples/mixed.csv --format json -o "${RUNNER_TEMP}/passaudit.json"
+          code=$?
+          test "$code" -eq 1
+          test -s "${RUNNER_TEMP}/passaudit.json"
+      - name: Demo audit strong export passes
+        run: python -m passaudit audit examples/strong.csv --format text
+      - name: Demo rules command
+        run: python -m passaudit rules > /dev/null
